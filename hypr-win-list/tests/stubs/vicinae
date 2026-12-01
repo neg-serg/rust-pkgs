@@ -1,0 +1,5 @@
+#!/bin/sh
+# Stand-in for `vicinae dmenu`: record the lines the picker was offered, then
+# answer with the one the test selected.
+cat >> "$HYPR_WIN_LIST_CHECK_STATE/prompt.log"
+grep -m1 -F "$HYPR_WIN_LIST_CHECK_PICK" "$HYPR_WIN_LIST_CHECK_STATE/prompt.log"

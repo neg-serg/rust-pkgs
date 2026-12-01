@@ -1,0 +1,44 @@
+[
+  {
+    "address": "0xaaa",
+    "class": "kitty",
+    "title": "Editor",
+    "workspace": { "id": 1, "name": "1 dev" },
+    "mapped": true
+  },
+  {
+    "address": "0xbbb",
+    "class": "steam",
+    "title": "Game",
+    "workspace": { "id": 2, "name": "2 play" },
+    "mapped": true
+  },
+  {
+    "address": "0xccc",
+    "class": "kitty",
+    "title": "Secret",
+    "workspace": { "id": 99, "name": "special:scratch" },
+    "mapped": true
+  },
+  {
+    "address": "0xddd",
+    "class": "kitty",
+    "title": "Unmapped",
+    "workspace": { "id": 1, "name": "1 dev" },
+    "mapped": false
+  },
+  {
+    "address": "0xeee",
+    "class": "kitty",
+    "title": "Focused",
+    "workspace": { "id": 1, "name": "1 dev" },
+    "mapped": true
+  },
+  {
+    "address": "0xfff",
+    "class": "kitty",
+    "title": "Bell\u0001here",
+    "workspace": { "id": 1, "name": "1 dev" },
+    "mapped": true
+  }
+]

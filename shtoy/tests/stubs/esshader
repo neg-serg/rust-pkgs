@@ -1,0 +1,15 @@
+#!/bin/sh
+# Stub viewer for the flake check: record the invocation and keep the shader
+# file shtoy hands over. shtoy looks `esshader` up on PATH, exactly as the shell
+# helper's `command -v` did.
+set -eu
+while [ $# -gt 0 ]; do
+  case "$1" in
+    -s) cp "$2" "$SHTOY_CHECK_PREPARED" ;;
+  esac
+  printf '%s\n' "$1" >> "$SHTOY_CHECK_ARGS"
+  shift
+done
+
+
+

@@ -14,6 +14,7 @@ One directory per crate at the repository root:
 <name>/Cargo.lock   buildRustPackage reads it via cargoLock.lockFile
 <name>/src/         the crate
 <name>/package.nix  the derivation (reads its version from the manifest)
+<name>/check.nix    optional behavioral check, wired into the flake
 ```
 
 `local-bin-core` has no `package.nix`: it is the shared library the
@@ -29,6 +30,7 @@ One directory per crate at the repository root:
 | `hwctl` | Hardware control CLI — CPU boost toggle, V-Cache masks, Nuvoton fan control |
 | `hypr-focus` | Hyprland focus history tracker and window management CLI |
 | `hypr-rearrange` | Move Hyprland windows to the workspaces the config routes them to |
+| `hypr-win-list` | Hyprland window picker for Vicinae dmenu |
 | `local-bin-audio` | Audio helpers (audio-diag, jam, shabda, synth, midi-bridge, renoise-osc-config, sc-live, sc-record, flacspec, mp, nb, qe) as one multicall binary |
 | `local-bin-core` | Shared library of the `local-bin-*` binaries (no package) |
 | `local-bin-desktop` | Desktop/media helpers (pic-notify, screenrec, clip, screenshot-toast, pic-info, pic-ocr, pic-dirs-list, wl-restore, unlock, kitty-font-zoom, cursor-stretch, pngoptim, hypr-resize-proportional) |
@@ -39,18 +41,25 @@ One directory per crate at the repository root:
 | `local-bin-zsh` | The last zsh helpers (iommu-info, music-rename, read_documents, pl, music-tui) |
 | `local-bin-zsh-extra` | The remaining zsh helpers (gh-issues-export, mpd_del_album, sx, sys-relief, vol, win-vm) |
 | `minibbs` | Tiny BBS-style message board (SQLite + HTTP) |
+| `mpd-voice` | Voice control for MPD over local speech recognition |
 | `music-apply-tags` | Write ML mood/Discogs style tags into audio files (dry run by default) |
+| `music-index-tools` | Build and query the MERT music similarity index |
 | `nixbuild-status` | One-line NixOS build status for status bars (waybar/i3bar/polybar) |
 | `pretty-printer` | Pretty-printing helpers: coloured file info (`ppinfo`) and video info (`vid-info`) |
 | `pwroute` | PipeWire audio router for RME HDSPe AIO Pro |
 | `questyle-ctl` | Inspect and drive the Questyle QCC Dongle Pro2 (USB 0a12:4007) |
 | `renoise-osc` | Send OSC messages to Renoise's built-in OSC server from the shell |
 | `scratchpad-geometry` | Persist Hyprland scratchpad geometry across show/hide cycles |
+| `shtoy` | Run Shadertoy shaders fullscreen in esshader |
 | `swayimg-actions` | Rotate/move/copy/wallpaper/range actions for swayimg |
 | `tidalctl` | TidalCycles session controller — engine start/stop, editor, recording |
 | `vivaldi-prefs` | Re-assert Vivaldi preferences before the browser starts |
 | `wineapps` | Declarative Wine app manager (list/install/uninstall/run) |
 | `zalgo` | Zalgo text generator (stdin to stdout) |
+
+`hypr-win-list`, `mpd-voice`, `shtoy` and `music-index-tools` were consolidated from standalone
+flakes. New development happens here; the original public repositories remain unchanged as
+compatibility snapshots and retain their existing flake APIs.
 
 ## How the host consumes it
 
@@ -93,4 +102,4 @@ scripts/bump-version.sh <crate> [<version>]   # manifest + lockfile, one place
   that does not pass `inputs.nixpkgs.follows` inherits it.
 - CI runs `cargo fmt --check` and `cargo clippy` per crate in a loop rather than
   through a workspace: the crates are independent on purpose, and a shared
-  workspace would merge 27 lockfiles into one.
+  workspace would merge 31 lockfiles into one.

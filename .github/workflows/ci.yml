@@ -21,7 +21,7 @@ jobs:
           components: rustfmt, clippy
 
       # One loop instead of a matrix: the crates share no workspace on purpose
-      # (27 independent lockfiles), so each manifest is checked on its own.
+      # (31 independent lockfiles), so each manifest is checked on its own.
       - name: Format
         run: |
           for manifest in */Cargo.toml; do

@@ -1,0 +1,7 @@
+#!/bin/sh
+# Stand-in for `hyprctl`: `-j <query>` asks for JSON, a bare command dispatches.
+# Consulted by the fixture check in flake.nix.
+if [ "$1" = "-j" ]; then
+  exec cat "$HYPR_WIN_LIST_CHECK_FIXTURES/$2.json"
+fi
+printf '%s\n' "$*" >> "$HYPR_WIN_LIST_CHECK_STATE/dispatch.log"

@@ -1,0 +1,5 @@
+[
+  { "id": 1, "name": "1 dev", "special": false },
+  { "id": 2, "name": "2 play", "special": false },
+  { "id": 99, "name": "special:scratch", "special": true }
+]

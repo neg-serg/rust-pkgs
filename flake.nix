@@ -18,7 +18,8 @@
       # own lockfile: the crates share no workspace and build independently.
       # `local-bin-core` is deliberately absent — it is the library the
       # `local-bin-*` binaries pull in as a path dependency, so it has no
-      # package.nix and no output of its own.
+      # package.nix and no output of its own. Crates with behavioral CLI checks
+      # also carry a check.nix, imported into the checks output below.
       crates = [
         "blizzard"
         "dsh-patch"
@@ -26,6 +27,7 @@
         "hwctl"
         "hypr-focus"
         "hypr-rearrange"
+        "hypr-win-list"
         "local-bin-audio"
         "local-bin-desktop"
         "local-bin-misc"
@@ -35,13 +37,16 @@
         "local-bin-zsh"
         "local-bin-zsh-extra"
         "minibbs"
+        "mpd-voice"
         "music-apply-tags"
+        "music-index-tools"
         "nixbuild-status"
         "pretty-printer"
         "pwroute"
         "questyle-ctl"
         "renoise-osc"
         "scratchpad-geometry"
+        "shtoy"
         "swayimg-actions"
         "tidalctl"
         "vivaldi-prefs"
@@ -96,7 +101,31 @@
       # so the crates stay slimmed after leaving its tree.
       lib.slim = import ./lib/rust-slim.nix;
 
-      checks = forAllSystems (system: { build = self.packages.${system}.all; });
+      checks = forAllSystems (
+        system:
+        let
+          pkgs = pkgsFor system;
+        in
+        {
+          build = self.packages.${system}.all;
+          hypr-win-list-picker = import ./hypr-win-list/check.nix {
+            inherit pkgs;
+            package = pkgs.rustPkgs.hypr-win-list.override { withRuntimePath = false; };
+          };
+          mpd-voice-cli = import ./mpd-voice/check.nix {
+            inherit pkgs;
+            package = pkgs.rustPkgs.mpd-voice;
+          };
+          shtoy-cli = import ./shtoy/check.nix {
+            inherit pkgs;
+            package = pkgs.rustPkgs.shtoy.override { withViewer = false; };
+          };
+          music-index-tools-selftest = import ./music-index-tools/check.nix {
+            inherit pkgs;
+            package = pkgs.rustPkgs.music-index-tools;
+          };
+        }
+      );
 
       devShells = forAllSystems (system: {
         default = nixpkgs.legacyPackages.${system}.mkShell {
