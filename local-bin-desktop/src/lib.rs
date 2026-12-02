@@ -33,8 +33,6 @@ pub mod clip;
 pub mod cursor_stretch;
 #[path = "bin/hypr_resize_proportional.rs"]
 pub mod hypr_resize_proportional;
-#[path = "bin/kitty_font_zoom.rs"]
-pub mod kitty_font_zoom;
 #[path = "bin/pic_dirs_list.rs"]
 pub mod pic_dirs_list;
 #[path = "bin/pic_info.rs"]

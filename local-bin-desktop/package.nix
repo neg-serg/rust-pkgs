@@ -3,7 +3,7 @@
 # Purpose: Rust ports of the desktop/media helpers that used to be shell
 #   scripts in packages/local-bin/bin: pic-notify, screenrec, clip,
 #   screenshot-toast, pic-info, pic-ocr, pic-dirs-list, wl-restore, unlock,
-#   kitty-font-zoom, cursor-stretch, pngoptim and hypr-resize-proportional.
+#   cursor-stretch, pngoptim and hypr-resize-proportional.
 #
 # One multicall binary; every installed command name is an argv[0] symlink to
 # it, so `lib.getExe'` maps them directly.
@@ -34,14 +34,14 @@ rustPlatform.buildRustPackage {
   # One multicall binary; each command is an argv[0] name pointing at it.
   postInstall = ''
     for name in pic-notify screenrec clip screenshot-toast pic-info pic-ocr \
-      pic-dirs-list wl-restore unlock kitty-font-zoom cursor-stretch pngoptim \
+      pic-dirs-list wl-restore unlock cursor-stretch pngoptim \
       hypr-resize-proportional; do
       ln -s local-bin-desktop "$out/bin/$name"
     done
   '';
 
   meta = lib.mkMeta {
-    description = "Rust ports of the desktop/media helpers from packages/local-bin/bin (pic-notify, screenrec, clip, screenshot-toast, pic-info, pic-ocr, pic-dirs-list, wl-restore, unlock, kitty-font-zoom, cursor-stretch, pngoptim, hypr-resize-proportional), shipped as one multicall binary";
+    description = "Rust ports of the desktop/media helpers from packages/local-bin/bin (pic-notify, screenrec, clip, screenshot-toast, pic-info, pic-ocr, pic-dirs-list, wl-restore, unlock, cursor-stretch, pngoptim, hypr-resize-proportional), shipped as one multicall binary";
     homepage = "https://github.com/neg-serg/nixos-config";
     license = lib.licenses.mit;
     mainProgram = "pic-info";
