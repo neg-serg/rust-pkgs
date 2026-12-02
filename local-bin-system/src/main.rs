@@ -7,8 +7,8 @@
 use local_bin_core::multicall;
 
 use local_bin_system::{
-    dsh_statusline, dsh_url, main_menu, nix_updates, pdf2md, qr, shade, steam_cloud_fix, sw,
-    upstream_radar, vsmlrt_models,
+    dsh_statusline, dsh_url, main_menu, nix_updates, pdf2md, qr, shade, steam_cloud_fix,
+    surfingkeys_extension_patch, sw, upstream_radar, vsmlrt_models,
 };
 
 /// Every command name this binary answers to, in usage order.
@@ -18,6 +18,10 @@ const COMMANDS: &[(&str, fn())] = &[
     ("sw", sw::entry),
     ("shade", shade::entry),
     ("main-menu", main_menu::entry),
+    (
+        "surfingkeys-extension-patch",
+        surfingkeys_extension_patch::entry,
+    ),
     ("dsh-url", dsh_url::entry),
     ("qr", qr::entry),
     ("pdf2md", pdf2md::entry),
@@ -28,4 +32,14 @@ const COMMANDS: &[(&str, fn())] = &[
 
 fn main() {
     multicall::dispatch("local-bin-system", COMMANDS);
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn extension_patch_is_registered() {
+        assert!(super::COMMANDS
+            .iter()
+            .any(|(name, _)| *name == "surfingkeys-extension-patch"));
+    }
 }
