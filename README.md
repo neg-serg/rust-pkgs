@@ -33,7 +33,7 @@ One directory per crate at the repository root:
 | `hypr-win-list` | Hyprland window picker for Vicinae dmenu |
 | `local-bin-audio` | Audio helpers (audio-diag, jam, shabda, synth, midi-bridge, renoise-osc-config, sc-live, sc-record, flacspec, mp, nb, qe) as one multicall binary |
 | `local-bin-core` | Shared library of the `local-bin-*` binaries (no package) |
-| `local-bin-desktop` | Desktop/media helpers (pic-notify, screenrec, clip, screenshot-toast, pic-info, pic-ocr, pic-dirs-list, wl-restore, unlock, cursor-stretch, pngoptim, hypr-resize-proportional) |
+| `local-bin-desktop` | Desktop/media helpers (pic-notify, screenrec, clip, screenshot-toast, pic-info, pic-ocr, pic-dirs-list, wl-restore, unlock, pngoptim) |
 | `local-bin-misc` | The last `local-bin` helpers (pb, any, v, sclang-pwj, renoise-pwj) |
 | `local-bin-scripts` | Scripts helpers (pass-2col, punzip, tty-log, journal-clean, music-highlevel) |
 | `local-bin-system` | System-level helpers (steam-cloud-fix, dsh-statusline, shade, main-menu, …) |

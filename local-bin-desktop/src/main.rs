@@ -11,8 +11,8 @@ use std::path::Path;
 use std::process::ExitCode;
 
 use local_bin_desktop::{
-    clip, cursor_stretch, hypr_resize_proportional, pic_dirs_list, pic_info, pic_notify, pic_ocr,
-    pngoptim, screenrec, screenshot_toast, unlock, wl_restore,
+    clip, pic_dirs_list, pic_info, pic_notify, pic_ocr, pngoptim, screenrec, screenshot_toast,
+    unlock, wl_restore,
 };
 
 /// Commands that end the process themselves.
@@ -25,9 +25,7 @@ const COMMANDS: &[(&str, fn())] = &[
     ("pic-dirs-list", pic_dirs_list::entry),
     ("wl-restore", wl_restore::entry),
     ("unlock", unlock::entry),
-    ("cursor-stretch", cursor_stretch::entry),
     ("pngoptim", pngoptim::entry),
-    ("hypr-resize-proportional", hypr_resize_proportional::entry),
 ];
 
 /// Every command name, in usage order.
@@ -41,9 +39,7 @@ const NAMES: &[&str] = &[
     "pic-dirs-list",
     "wl-restore",
     "unlock",
-    "cursor-stretch",
     "pngoptim",
-    "hypr-resize-proportional",
 ];
 
 fn main() -> ExitCode {

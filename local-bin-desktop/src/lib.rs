@@ -29,10 +29,6 @@ pub use local_bin_core::text;
 // always been, so each module needs an explicit path.
 #[path = "bin/clip.rs"]
 pub mod clip;
-#[path = "bin/cursor_stretch.rs"]
-pub mod cursor_stretch;
-#[path = "bin/hypr_resize_proportional.rs"]
-pub mod hypr_resize_proportional;
 #[path = "bin/pic_dirs_list.rs"]
 pub mod pic_dirs_list;
 #[path = "bin/pic_info.rs"]
