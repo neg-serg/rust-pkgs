@@ -52,7 +52,6 @@ One directory per crate at the repository root:
 | `scratchpad-geometry` | Persist Hyprland scratchpad geometry across show/hide cycles |
 | `shtoy` | Run Shadertoy shaders fullscreen in esshader |
 | `swayimg-actions` | Rotate/move/copy/wallpaper/range actions for swayimg |
-| `tidalctl` | TidalCycles session controller — engine start/stop, editor, recording |
 | `vivaldi-prefs` | Re-assert Vivaldi preferences before the browser starts |
 | `wineapps` | Declarative Wine app manager (list/install/uninstall/run) |
 | `zalgo` | Zalgo text generator (stdin to stdout) |

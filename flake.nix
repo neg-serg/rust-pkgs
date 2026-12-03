@@ -48,7 +48,6 @@
         "scratchpad-geometry"
         "shtoy"
         "swayimg-actions"
-        "tidalctl"
         "vivaldi-prefs"
         "wineapps"
         "zalgo"
