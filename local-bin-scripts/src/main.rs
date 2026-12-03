@@ -14,9 +14,20 @@ const COMMANDS: &[(&str, fn())] = &[
     ("punzip", punzip::entry),
     ("tty-log", tty_log::entry),
     ("journal-clean", journal_clean::entry),
+    ("journal-clean.sh", journal_clean::entry),
     ("music-highlevel", music_highlevel::entry),
 ];
 
 fn main() {
     multicall::dispatch("local-bin-scripts", COMMANDS);
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn journal_clean_keeps_both_command_spellings() {
+        for name in ["journal-clean", "journal-clean.sh"] {
+            assert!(super::COMMANDS.iter().any(|(entry, _)| *entry == name));
+        }
+    }
 }
