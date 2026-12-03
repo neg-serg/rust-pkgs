@@ -38,7 +38,7 @@ Commands:
   <osc-pattern> [args...]             raw OSC message
 --dry prints the OSC message instead of sending. Default port from env
 RENOISE_OSC_PORT; protocol UDP (apply while Renoise is closed with
-renoise-osc-config). See docs/howto/renoise-tidal-live.md.";
+renoise-osc-config).";
 
 /// One OSC argument, in the shapes the CLI produces.
 #[derive(Clone, Debug, PartialEq)]
