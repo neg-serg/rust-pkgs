@@ -45,6 +45,7 @@
         "pwroute"
         "questyle-ctl"
         "renoise-osc"
+        "sc-session"
         "scratchpad-geometry"
         "shtoy"
         "swayimg-actions"

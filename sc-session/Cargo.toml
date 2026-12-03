@@ -1,0 +1,10 @@
+[package]
+name = "sc-session"
+version = "0.1.0"
+edition = "2021"
+description = "SuperDirt session controller — engine start/stop, recording, monitoring"
+
+[dependencies]
+clap = { version = "4", features = ["derive"] }
+anyhow = "1"
+libc = "0.2"

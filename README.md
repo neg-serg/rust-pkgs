@@ -49,6 +49,7 @@ One directory per crate at the repository root:
 | `pwroute` | PipeWire audio router for RME HDSPe AIO Pro |
 | `questyle-ctl` | Inspect and drive the Questyle QCC Dongle Pro2 (USB 0a12:4007) |
 | `renoise-osc` | Send OSC messages to Renoise's built-in OSC server from the shell |
+| `sc-session` | SuperDirt session controller — engine start/stop, recording, PipeWire monitor |
 | `scratchpad-geometry` | Persist Hyprland scratchpad geometry across show/hide cycles |
 | `shtoy` | Run Shadertoy shaders fullscreen in esshader |
 | `swayimg-actions` | Rotate/move/copy/wallpaper/range actions for swayimg |
