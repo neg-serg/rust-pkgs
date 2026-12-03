@@ -2,7 +2,7 @@
 # Package: local-bin-audio
 # Purpose: Rust ports of the audio/session helpers in `packages/local-bin/bin`:
 #   `audio-diag` (PipeWire/RME routing health), `jam` (Vital + SuperCollider
-#   live session), `shabda` (Freesound packs for Tidal/Strudel), `synth`
+#   live session), `shabda` (Freesound packs as Strudel `samples(...)` lines), `synth`
 #   (run-or-raise), `midi-bridge` (SC MIDI -> Renoise / Midi Through),
 #   `renoise-osc-config` (pin the OSC server in Config.xml), `sc-live`,
 #   `sc-record`, `flacspec`, `mp`, `nb` and `qe`.

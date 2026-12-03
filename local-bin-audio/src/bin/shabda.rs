@@ -1,11 +1,13 @@
 //! Rust port of `packages/local-bin/bin/shabda`.
 //!
-//! Opens the Shabda Freesound-pack browser and/or builds the Tidal `!reslist`
-//! or Strudel `samples(...)` line for a pack. `getopts "sla"` is reimplemented
-//! with bash's exact observable behaviour (illegal option diagnostics, combined
-//! options, `--`), `dirname`/string building are native, and the tools that
-//! actually do something stay subprocesses with the original argv: `vivaldi`,
-//! `mkdir`, `grep` and `wl-copy`.
+//! Opens the Shabda Freesound-pack browser and/or builds the Strudel
+//! `samples('...')` line for a pack. The Tidal `!reslist` output is gone: `-s`
+//! is still accepted for compatibility (it used to select this very format) and
+//! has no effect. `getopts "sla"` is reimplemented with bash's exact observable
+//! behaviour (illegal option diagnostics, combined options, `--`),
+//! `dirname`/string building are native, and the tools that actually do
+//! something stay subprocesses with the original argv: `vivaldi`, `mkdir`,
+//! `grep` and `wl-copy`.
 
 use std::ffi::OsStr;
 use std::fs;
@@ -19,9 +21,11 @@ use crate::text;
 
 const BASE: &[u8] = b"https://shabda.ndre.gr";
 const LICENSES: &[u8] = b"by,cc0,by-nc";
+/// Where `--append` keeps the collected sample lines. The directory is shared
+/// with the Strudel workspace; the file is a plain list, one line per pack.
+const APPEND_PATH: &[u8] = b"/notes/music/strudel/shabda-samples.json";
 
 struct Options {
-    strudel: bool,
     list_only: bool,
     append: bool,
     operands: Vec<Vec<u8>>,
@@ -49,32 +53,20 @@ pub fn entry() {
         return;
     }
 
-    let line = if options.strudel {
-        let mut line = b"samples('".to_vec();
-        line.extend_from_slice(BASE);
-        line.push(b'/');
-        line.extend_from_slice(&pack);
-        line.extend_from_slice(b".json?strudel=1&licenses=");
-        line.extend_from_slice(LICENSES);
-        line.extend_from_slice(b"')");
-        line
-    } else {
-        let mut line = b"!reslist \"".to_vec();
-        line.extend_from_slice(BASE);
-        line.push(b'/');
-        line.extend_from_slice(&pack);
-        line.extend_from_slice(b".json?licenses=");
-        line.extend_from_slice(LICENSES);
-        line.push(b'"');
-        line
-    };
+    let mut line = b"samples('".to_vec();
+    line.extend_from_slice(BASE);
+    line.push(b'/');
+    line.extend_from_slice(&pack);
+    line.extend_from_slice(b".json?strudel=1&licenses=");
+    line.extend_from_slice(LICENSES);
+    line.extend_from_slice(b"')");
 
     let home = env::var_or_empty("HOME");
 
     if options.append {
         let out = {
             let mut path = home.clone();
-            path.extend_from_slice(b"/notes/music/tidal/shabda-samples.json");
+            path.extend_from_slice(APPEND_PATH);
             path
         };
         let directory = text::dirname(&out);
@@ -155,15 +147,15 @@ pub fn entry() {
     }
 
     open_browser(&program, 81);
-    env::out_str("Shabda opened (paste the copied line into Tidal/Strudel).\n");
+    env::out_str("Shabda opened (paste the copied line into Strudel).\n");
 }
 
 /// bash `getopts "sla"`: options are consumed until the first operand, `--` or
 /// a lone `-`; an unknown option prints the diagnostic and ends the port with
-/// the script's usage line (`exit 2`).
+/// the script's usage line (`exit 2`). `-s` is accepted and ignored: the Strudel
+/// line it used to select is the only output now.
 fn parse_options(program: &[u8], arguments: &[Vec<u8>]) -> Option<Options> {
     let mut options = Options {
-        strudel: false,
         list_only: false,
         append: false,
         operands: Vec::new(),
@@ -183,7 +175,7 @@ fn parse_options(program: &[u8], arguments: &[Vec<u8>]) -> Option<Options> {
         }
         let option = argument[position];
         match option {
-            b's' => options.strudel = true,
+            b's' => {}
             b'l' => options.list_only = true,
             b'a' => options.append = true,
             other => {
@@ -194,7 +186,7 @@ fn parse_options(program: &[u8], arguments: &[Vec<u8>]) -> Option<Options> {
                 env::err(&message);
                 let mut usage = b"usage: ".to_vec();
                 usage.extend_from_slice(program);
-                usage.extend_from_slice(b" [-s|-l|-a] [pack]\n");
+                usage.extend_from_slice(b" [-l|-a] [pack]\n");
                 env::err(&usage);
                 return None;
             }
