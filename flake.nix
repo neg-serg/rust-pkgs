@@ -124,6 +124,14 @@
             inherit pkgs;
             package = pkgs.rustPkgs.music-index-tools;
           };
+          local-bin-system-statusline = import ./local-bin-system/check.nix {
+            inherit pkgs;
+            package = pkgs.rustPkgs.local-bin-system;
+          };
+          local-bin-tools-worktree = import ./local-bin-tools/check.nix {
+            inherit pkgs;
+            package = pkgs.rustPkgs.local-bin-tools;
+          };
         }
       );
 
