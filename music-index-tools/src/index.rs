@@ -492,6 +492,8 @@ pub struct BuildOptions {
     pub quiet: bool,
     pub threads: i64,
     pub adopt_legacy: bool,
+    /// Library-relative glob patterns skipped by the scan (e.g. `samples/*`).
+    pub exclude: Vec<String>,
 }
 
 /// Maximum number of failed `music-embed` batch attempts in the bisection
@@ -576,6 +578,19 @@ pub fn build_index(
     }
 
     let mut files = fsutil::scan(&root, AUDIO_EXTS);
+    if !options.exclude.is_empty() {
+        let before = files.len();
+        files.retain(|path| !fsutil::is_excluded(path, &root, &options.exclude));
+        if !options.quiet && files.len() < before {
+            write_message(
+                err,
+                &format!(
+                    "[music-index] excluded {} file(s) by pattern",
+                    before - files.len()
+                ),
+            );
+        }
+    }
     if let Some(limit) = options.limit {
         if limit != 0 {
             files = slice_limit(&files, limit).to_vec();
@@ -799,12 +814,14 @@ pub fn build_index(
 
 /// Upper bound on files per `music-embed` invocation.
 ///
-/// Linux caps argv at roughly 2 MiB (`E2BIG`), and a 37k-track library has
-/// several megabytes of paths, so the pending list is passed in bounded chunks:
-/// a handful of model loads instead of one process that cannot even be spawned.
-/// The byte cap also keeps the temporary `.npy` matrix (and its memory use)
-/// bounded and leaves room for unusually long paths.
-const EMBED_CHUNK_FILES: usize = 8192;
+/// A chunk is the unit of progress: its vectors are saved to the per-file cache
+/// only after the chunk succeeds, and one unreadable file aborts the whole
+/// `music-embed` process and triggers bisection. A small bound keeps both the
+/// lost work on a timeout and the re-embedding around a bad file to minutes
+/// instead of hours, while the model load is amortised over 256 files (~8 min
+/// on CPU with `--threads 4`). The byte cap still keeps argv and the temporary
+/// `.npy` matrix bounded on unusual paths.
+const EMBED_CHUNK_FILES: usize = 256;
 const EMBED_CHUNK_BYTES: usize = 1_000_000;
 
 /// Contiguous `[start, end)` ranges of `pending` that fit in one invocation.
@@ -1132,6 +1149,7 @@ pub fn audit_index(
     root: &Path,
     out_dir: &Path,
     limit: i64,
+    exclude: &[String],
     stdout: &mut dyn Write,
     stderr: &mut dyn Write,
 ) -> i32 {
@@ -1148,8 +1166,9 @@ pub fn audit_index(
         .map(str::to_string)
         .collect();
     let scanned: Vec<String> = fsutil::scan(root, AUDIO_EXTS)
-        .iter()
-        .map(|path| path_str(path))
+        .into_iter()
+        .filter(|path| !fsutil::is_excluded(path, root, exclude))
+        .map(|path| path_str(&path))
         .collect();
     let missing: Vec<&String> = scanned
         .iter()
@@ -1236,6 +1255,7 @@ pub struct IndexArgs {
     pub selftest: bool,
     pub audit: bool,
     pub audit_limit: i64,
+    pub exclude: Vec<String>,
     pub help: bool,
 }
 
@@ -1259,17 +1279,18 @@ impl IndexArgs {
             selftest: false,
             audit: false,
             audit_limit: 20,
+            exclude: Vec::new(),
             help: false,
         }
     }
 }
 
 pub fn usage() -> &'static str {
-    "usage: music-index [-h] [--out OUT] [--model MODEL] [--layer LAYER]\n                   [--device DEVICE] [--window-seconds WINDOW_SECONDS]\n                   [--windows WINDOWS] [-j JOBS] [-n LIMIT] [--rebuild]\n                   [--threads THREADS] [--quiet] [--adopt-legacy] [--selftest]\n                   [--audit] [--audit-limit AUDIT_LIMIT] [root]"
+    "usage: music-index [-h] [--out OUT] [--model MODEL] [--layer LAYER]\n                   [--device DEVICE] [--window-seconds WINDOW_SECONDS]\n                   [--windows WINDOWS] [-j JOBS] [-n LIMIT] [--rebuild]\n                   [--threads THREADS] [--exclude GLOB] [--quiet] [--adopt-legacy]\n                   [--selftest] [--audit] [--audit-limit AUDIT_LIMIT] [root]"
 }
 
 pub fn help() -> &'static str {
-    "usage: music-index [-h] [--out OUT] [--model MODEL] [--layer LAYER]\n                   [--device DEVICE] [--window-seconds WINDOW_SECONDS]\n                   [--windows WINDOWS] [-j JOBS] [-n LIMIT] [--rebuild]\n                   [--threads THREADS] [--quiet] [--adopt-legacy] [--selftest]\n                   [--audit] [--audit-limit AUDIT_LIMIT] [root]\n\nBuild a similarity index for a music library from model embeddings.\n\npositional arguments:\n  root                  music library root (default: ~/music)\n\noptions:\n  -h, --help            show this help message and exit\n  --out OUT             index dir (default: ~/.cache/music-index)\n  --model MODEL         model id (default: $MUSIC_EMBED_MODEL or m-a-p/MERT-v1-95M)\n  --layer LAYER         hidden layer to pool\n  --device DEVICE       auto, cpu or cuda\n  --window-seconds N    analysis window length (default: 10.0)\n  --windows N           windows per track (default: 3)\n  -j, --jobs N          parallel music-embed processes\n  -n, --limit N         only the first N files\n  --rebuild             ignore the cache\n  --threads N           torch CPU threads for embedding (0 = default)\n  --quiet               no progress output\n  --adopt-legacy        trust pre-signature cache entries\n  --selftest            run the offline stub-embedder self-check and exit\n  --audit               report scanned files missing from the index and exit\n  --audit-limit N       how many missing paths --audit prints (default: 20)\n"
+    "usage: music-index [-h] [--out OUT] [--model MODEL] [--layer LAYER]\n                   [--device DEVICE] [--window-seconds WINDOW_SECONDS]\n                   [--windows WINDOWS] [-j JOBS] [-n LIMIT] [--rebuild]\n                   [--threads THREADS] [--exclude GLOB] [--quiet] [--adopt-legacy]\n                   [--selftest] [--audit] [--audit-limit AUDIT_LIMIT] [root]\n\nBuild a similarity index for a music library from model embeddings.\n\npositional arguments:\n  root                  music library root (default: ~/music)\n\noptions:\n  -h, --help            show this help message and exit\n  --out OUT             index dir (default: ~/.cache/music-index)\n  --model MODEL         model id (default: $MUSIC_EMBED_MODEL or m-a-p/MERT-v1-95M)\n  --layer LAYER         hidden layer to pool\n  --device DEVICE       auto, cpu or cuda\n  --window-seconds N    analysis window length (default: 10.0)\n  --windows N           windows per track (default: 3)\n  -j, --jobs N          parallel music-embed processes\n  -n, --limit N         only the first N files\n  --rebuild             ignore the cache\n  --threads N           torch CPU threads for embedding (0 = default)\n  --exclude GLOB        skip library-relative paths matching GLOB (repeatable)\n  --quiet               no progress output\n  --adopt-legacy        trust pre-signature cache entries\n  --selftest            run the offline stub-embedder self-check and exit\n  --audit               report scanned files missing from the index and exit\n  --audit-limit N       how many missing paths --audit prints (default: 20)\n"
 }
 
 fn option_value(
@@ -1360,6 +1381,10 @@ pub fn parse_args(argv: &[String]) -> Result<IndexArgs, String> {
                     let value = option_value(argv, &mut index, inline, "--threads")?;
                     args.threads = parse_int("--threads", &value)?;
                 }
+                "exclude" => {
+                    let value = option_value(argv, &mut index, inline, "--exclude")?;
+                    args.exclude.push(value);
+                }
                 "audit-limit" => {
                     let value = option_value(argv, &mut index, inline, "--audit-limit")?;
                     args.audit_limit = parse_int("--audit-limit", &value)?;
@@ -1419,6 +1444,7 @@ fn selftest_options(settings: Settings) -> BuildOptions {
         quiet: false,
         threads: 0,
         adopt_legacy: false,
+        exclude: Vec::new(),
     }
 }
 
@@ -1519,6 +1545,11 @@ fn selftest_inner() -> Result<(), String> {
     let text = String::from_utf8_lossy(&stderr);
     check(rc == 0, "build_index failed")?;
     check(text.contains("3 new"), "first pass did not embed 3 files")?;
+    let excluded_options = {
+        let mut value = selftest_options(settings.clone());
+        value.exclude = vec!["samples/*".to_string()];
+        value
+    };
     check(
         !text.contains("migrated"),
         "legacy cache migrated without meta.json",
@@ -1668,6 +1699,75 @@ fn selftest_inner() -> Result<(), String> {
     check(
         index_signature(&incomplete).is_err(),
         "incomplete meta was accepted",
+    )?;
+
+    // `--exclude samples/*` drops the nested sample tree from both the build
+    // and the audit, while the ordinary track stays indexed.
+    let parsed = parse_args(&["--exclude".to_string(), "samples/*".to_string()])?;
+    check(
+        parsed.exclude == vec!["samples/*".to_string()],
+        "--exclude was not parsed",
+    )?;
+    let excluded_root = temp.path().join("excluded-music");
+    fs::create_dir_all(excluded_root.join("samples/nested")).map_err(|error| error.to_string())?;
+    fs::write(excluded_root.join("keep.flac"), b"").map_err(|error| error.to_string())?;
+    fs::write(excluded_root.join("samples/nested/skip.flac"), b"")
+        .map_err(|error| error.to_string())?;
+    let excluded_out = temp.path().join("excluded-index");
+    let mut stderr = Vec::new();
+    let rc = build_index(
+        &excluded_root,
+        &excluded_out,
+        &excluded_options,
+        embed,
+        &mut stderr,
+    );
+    check(rc == 0, "build with --exclude failed")?;
+    let (_meta, tracks, matrix) = load_index(&excluded_out).map_err(|problem| problem.0)?;
+    check(
+        matrix.rows == 1 && tracks.len() == 1,
+        "excluded sample file still entered the index",
+    )?;
+    check(
+        tracks[0]
+            .get("path")
+            .and_then(Value::as_str)
+            .is_some_and(|path| path.ends_with("keep.flac")),
+        "the non-excluded track was not indexed",
+    )?;
+    let mut audit = Vec::new();
+    let mut stderr = Vec::new();
+    let rc = audit_index(
+        &excluded_root,
+        &excluded_out,
+        20,
+        &excluded_options.exclude,
+        &mut audit,
+        &mut stderr,
+    );
+    let text = String::from_utf8_lossy(&audit);
+    check(rc == 0, "audit with --exclude failed")?;
+    check(
+        text.contains("1 scanned, 0 missing"),
+        format!("audit counted excluded samples as missing: {text}"),
+    )?;
+    let pending: Vec<(PathBuf, PathBuf)> = (0..EMBED_CHUNK_FILES * 2 + 7)
+        .map(|index| {
+            (
+                PathBuf::from(format!("track-{index}.flac")),
+                PathBuf::from(format!("cache-{index}.npy")),
+            )
+        })
+        .collect();
+    let ranges = embed_chunk_ranges(&pending);
+    check(
+        ranges
+            .iter()
+            .all(|(start, end)| end > start && end - start <= EMBED_CHUNK_FILES)
+            && ranges.len() >= 3
+            && ranges.first().map(|(start, _)| *start) == Some(0)
+            && ranges.last().map(|(_, end)| *end) == Some(pending.len()),
+        "embedding chunks are not bounded by EMBED_CHUNK_FILES",
     )?;
     Ok(())
 }

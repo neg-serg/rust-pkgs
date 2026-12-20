@@ -40,8 +40,11 @@ the system pin rather than against a second snapshot.
 # Build (or refresh incrementally) the index for a library, default ~/music.
 music-index ~/music
 
+# Skip a subtree or glob (repeatable; `samples/*` drops the sample library).
+music-index --exclude 'samples/*' ~/music
+
 # Report scanned files that never made it into the index.
-music-index --audit
+music-index --exclude 'samples/*' --audit
 
 # Nearest neighbours, default 15, current MPRIS track when no path is given.
 music-similar

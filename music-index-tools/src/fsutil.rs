@@ -51,6 +51,46 @@ pub fn scan(root: &Path, exts: &[&str]) -> Vec<PathBuf> {
     files
 }
 
+/// True when the path, relative to `root`, matches one of the glob patterns.
+///
+/// `*` matches any run of characters, `/` included, so `samples/*` skips the
+/// whole nested sample tree — the same semantics as `fnmatch` in the Python
+/// payloads and the exclude flag the tags and describe steps already take.
+pub fn is_excluded(path: &Path, root: &Path, patterns: &[String]) -> bool {
+    if patterns.is_empty() {
+        return false;
+    }
+    let relative = relative_path(path, root);
+    patterns
+        .iter()
+        .any(|pattern| wildcard_match(pattern, &relative))
+}
+
+/// Match `pattern` against `text` with `*` (any run, separators included) and
+/// `?` (one character). No escaping: the patterns live in the user's config or
+/// the refresh script and name paths, not regular expressions.
+pub fn wildcard_match(pattern: &str, text: &str) -> bool {
+    let pattern: Vec<char> = pattern.chars().collect();
+    let text: Vec<char> = text.chars().collect();
+    let mut table = vec![vec![false; text.len() + 1]; pattern.len() + 1];
+    table[0][0] = true;
+    for row in 1..=pattern.len() {
+        if pattern[row - 1] == '*' {
+            table[row][0] = table[row - 1][0];
+        }
+    }
+    for row in 1..=pattern.len() {
+        for column in 1..=text.len() {
+            table[row][column] = match pattern[row - 1] {
+                '*' => table[row - 1][column] || table[row][column - 1],
+                '?' => table[row - 1][column - 1],
+                literal => table[row - 1][column - 1] && literal == text[column - 1],
+            };
+        }
+    }
+    table[pattern.len()][text.len()]
+}
+
 fn walk(dir: &Path, exts: &[&str], files: &mut Vec<PathBuf>) {
     let entries = match fs::read_dir(dir) {
         Ok(entries) => entries,

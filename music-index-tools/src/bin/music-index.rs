@@ -38,6 +38,7 @@ fn run() -> i32 {
             &root,
             &out_dir,
             args.audit_limit,
+            &args.exclude,
             &mut io::stdout(),
             &mut io::stderr(),
         );
@@ -58,6 +59,7 @@ fn run() -> i32 {
         quiet: args.quiet,
         threads: args.threads,
         adopt_legacy: args.adopt_legacy,
+        exclude: args.exclude,
     };
     index::build_index(&root, &out_dir, &options, None, &mut io::stderr())
 }
