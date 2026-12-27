@@ -1,22 +1,24 @@
 //! surfingkeys-server — the tiny HTTP service the browser userscript talks to.
 //!
-//! Four hooks, each answered with `Cache-Control: no-store`:
+//! One hook, answered with `Cache-Control: no-store`:
 //!
-//!   GET /focus        send Ctrl+T to the focused Hyprland window
-//!   GET /close        send Ctrl+W
-//!   GET /addressbar   send Ctrl+L
-//!   GET /proxy?mode=  switch the browsing proxy (`set-zen-proxy <mode>`)
+//!   GET /addressbar   send Ctrl+L (requires header `X-Surfingkeys-Request: 1`)
+//!
+//! The legacy `/proxy`, `/close` and `/focus` hooks were removed: nothing called
+//! them, and an unauthenticated GET could switch the browser proxy to direct or
+//! close the focused window from any local process or cross-site request.
 //!
 //! Anything else is served from `$SURFINGKEYS_DIR` (default `~/.config`), so the
 //! userscript can load its own files from the same origin.
 //!
-//! The listener is loopback-only. The four hooks answer with CORS (including
-//! the private-network preflight) because the userscript's `o` mapping fetches
-//! `/addressbar` from the page context. File responses carry no CORS header:
-//! the served tree is `~/.config`, which holds secrets (the SOPS age key,
-//! tokens), so no web page may read them through `http://localhost:<port>`. The
-//! extension's background worker is granted `<all_urls>` host permissions, so
-//! it fetches the config without CORS anyway.
+//! The listener is loopback-only. `/addressbar` answers with CORS (including the
+//! private-network preflight) because the userscript's `o` mapping fetches it from
+//! an isolated script world with a page origin; the required custom header blocks
+//! simple CSRF (`<img>`, forms, `no-cors` fetch), which cannot set that header. File
+//! responses carry no CORS header: the served tree is `~/.config`, which holds
+//! secrets (the SOPS age key, tokens), so no web page may read them through
+//! `http://localhost:<port>`. The extension's background worker is granted
+//! `<all_urls>` host permissions, so it fetches the config without CORS anyway.
 //!
 //! The Hyprland dispatch goes through the *newest* instance socket: the
 //! signature is discovered from `/run/user/<uid>/hypr/*` on every request, which
@@ -112,22 +114,23 @@ fn dispatch(shortcut: &str) -> Result<(), String> {
     }
 }
 
-fn proxy(mode: &str) -> Result<String, String> {
-    const MODES: [&str; 4] = ["direct", "telegram", "debug", "system_vpn"];
-    if !MODES.contains(&mode) {
-        return Err("Invalid or missing mode parameter".to_string());
-    }
-    let helper = env_or("SET_ZEN_PROXY", "set-zen-proxy");
-    let output = Command::new(helper)
-        .arg(mode)
-        .stdin(Stdio::null())
-        .output()
-        .map_err(|exc| exc.to_string())?;
-    if output.status.success() {
-        Ok(String::from_utf8_lossy(&output.stdout).to_string())
-    } else {
-        Err(String::from_utf8_lossy(&output.stderr).trim().to_string())
-    }
+const HOOK_HEADER: &str = "x-surfingkeys-request";
+const HOOK_HEADER_VALUE: &str = "1";
+
+fn header_value<'a>(request: &'a str, name: &str) -> Option<&'a str> {
+    request.lines().skip(1).find_map(|line| {
+        let (key, value) = line.split_once(':')?;
+        if key.trim().eq_ignore_ascii_case(name) {
+            Some(value.trim())
+        } else {
+            None
+        }
+    })
+}
+
+/// A non-simple custom header rules out simple CSRF (`<img>`, forms, no-cors GET).
+fn hook_header_ok(request: &str) -> bool {
+    header_value(request, HOOK_HEADER) == Some(HOOK_HEADER_VALUE)
 }
 
 fn content_type(path: &Path) -> &'static str {
@@ -147,11 +150,11 @@ fn content_type(path: &Path) -> &'static str {
     }
 }
 
-/// CORS for the four hooks only. The userscript's `o` mapping runs in the page
-/// context, where a private-network preflight can block the request; files must
-/// stay CORS-free, otherwise any web page could read `~/.config` through
-/// `http://localhost:<port>`.
-const HOOK_CORS: &str = "Access-Control-Allow-Origin: *\r\nAccess-Control-Allow-Methods: GET, OPTIONS\r\nAccess-Control-Allow-Headers: *\r\nAccess-Control-Allow-Private-Network: true\r\nAccess-Control-Max-Age: 600\r\n";
+/// CORS for `/addressbar` only. The userscript's `o` mapping runs in an isolated
+/// script world with a page origin, where a private-network preflight can block
+/// the request; files must stay CORS-free, otherwise any web page could read
+/// `~/.config` through `http://localhost:<port>`.
+const HOOK_CORS: &str = "Access-Control-Allow-Origin: *\r\nAccess-Control-Allow-Methods: GET\r\nAccess-Control-Allow-Headers: X-Surfingkeys-Request\r\nAccess-Control-Allow-Private-Network: true\r\nAccess-Control-Max-Age: 600\r\n";
 
 fn respond_with(
     stream: &mut TcpStream,
@@ -186,7 +189,7 @@ fn respond_preflight(stream: &mut TcpStream) {
 }
 
 fn is_hook(path: &str) -> bool {
-    matches!(path, "/focus" | "/close" | "/addressbar" | "/proxy")
+    path == "/addressbar"
 }
 
 /// Where a request for a path under the served root lands.
@@ -222,6 +225,7 @@ fn servable(root: &Path, resolved: &Path) -> bool {
 }
 
 fn handle(mut stream: TcpStream, root: &Path) {
+    let _ = stream.set_read_timeout(Some(std::time::Duration::from_secs(5)));
     let mut buffer = [0u8; 4096];
     let read = match stream.read(&mut buffer) {
         Ok(read) if read > 0 => read,
@@ -235,11 +239,11 @@ fn handle(mut stream: TcpStream, root: &Path) {
         .unwrap_or("/")
         .to_string();
     println!("surfingkeys: {target}");
-    let (path, query) = match target.split_once('?') {
-        Some((path, query)) => (path.to_string(), query.to_string()),
-        None => (target.clone(), String::new()),
+    let path = match target.split_once('?') {
+        Some((path, _)) => path.to_string(),
+        None => target.clone(),
     };
-    // Private-network preflight for the hooks (`fetch` from the page context).
+    // Private-network preflight for `/addressbar` (`fetch` from userscript world).
     let method = request
         .lines()
         .next()
@@ -259,51 +263,23 @@ fn handle(mut stream: TcpStream, root: &Path) {
         return;
     }
     match path.as_str() {
-        "/focus" => match dispatch("mods=\"CTRL\",key=\"T\"") {
-            Ok(()) => respond_hook(&mut stream, "200 OK", "text/plain", b"OK"),
-            Err(exc) => {
-                println!("surfingkeys: /focus error: {exc}");
-                respond_hook(
+        "/addressbar" => {
+            if !hook_header_ok(&request) {
+                respond(
                     &mut stream,
-                    "500 Internal Server Error",
+                    "403 Forbidden",
                     "text/plain",
-                    exc.as_bytes(),
-                )
-            }
-        },
-        "/close" => match dispatch("mods=\"CTRL\",key=\"W\"") {
-            Ok(()) => respond_hook(&mut stream, "200 OK", "text/plain", b"OK"),
-            Err(exc) => respond_hook(
-                &mut stream,
-                "500 Internal Server Error",
-                "text/plain",
-                exc.as_bytes(),
-            ),
-        },
-        "/addressbar" => match dispatch("mods=\"CTRL\",key=\"L\"") {
-            Ok(()) => respond_hook(&mut stream, "200 OK", "text/plain", b"OK"),
-            Err(exc) => respond_hook(
-                &mut stream,
-                "500 Internal Server Error",
-                "text/plain",
-                exc.as_bytes(),
-            ),
-        },
-        "/proxy" => {
-            let mode = query
-                .split('&')
-                .find_map(|pair| pair.strip_prefix("mode="))
-                .unwrap_or("");
-            match proxy(mode) {
-                Ok(out) => respond_hook(&mut stream, "200 OK", "text/plain", out.as_bytes()),
-                Err(exc) => {
-                    println!("surfingkeys: /proxy error: {exc}");
-                    respond_hook(
+                    b"Missing hook header",
+                );
+            } else {
+                match dispatch("mods=\"CTRL\",key=\"L\"") {
+                    Ok(()) => respond_hook(&mut stream, "200 OK", "text/plain", b"OK"),
+                    Err(exc) => respond_hook(
                         &mut stream,
                         "500 Internal Server Error",
                         "text/plain",
                         exc.as_bytes(),
-                    )
+                    ),
                 }
             }
         }
@@ -351,4 +327,106 @@ pub fn entry() -> std::process::ExitCode {
         handle(stream, &root);
     }
     std::process::ExitCode::SUCCESS
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn serve_once(root: &Path, request: &str) -> String {
+        let listener = TcpListener::bind(("127.0.0.1", 0)).expect("bind loopback");
+        let addr = listener.local_addr().expect("local addr");
+        let root = root.to_path_buf();
+        let worker = std::thread::spawn(move || {
+            let (stream, _) = listener.accept().expect("accept");
+            handle(stream, &root);
+        });
+        let mut client = TcpStream::connect(addr).expect("connect");
+        client.write_all(request.as_bytes()).expect("write request");
+        let mut response = String::new();
+        client.read_to_string(&mut response).expect("read response");
+        worker.join().expect("join worker");
+        response
+    }
+
+    #[test]
+    fn header_value_is_case_insensitive() {
+        let req = "GET /addressbar HTTP/1.1\r\nHost: localhost\r\nx-surfingkeys-Request: 1\r\n\r\n";
+        assert_eq!(header_value(req, "X-Surfingkeys-Request"), Some("1"));
+        assert_eq!(header_value(req, "x-other"), None);
+    }
+
+    #[test]
+    fn hook_header_must_match_exact_value() {
+        assert!(hook_header_ok(
+            "GET /addressbar HTTP/1.1\r\nX-Surfingkeys-Request: 1\r\n\r\n"
+        ));
+        assert!(!hook_header_ok(
+            "GET /addressbar HTTP/1.1\r\nX-Surfingkeys-Request: 0\r\n\r\n"
+        ));
+        assert!(!hook_header_ok("GET /addressbar HTTP/1.1\r\n\r\n"));
+    }
+
+    #[test]
+    fn addressbar_without_header_is_403_without_cors() {
+        let root = Path::new("/nonexistent-surfingkeys-root-for-test");
+        let res = serve_once(
+            root,
+            "GET /addressbar HTTP/1.1\r\nHost: localhost\r\nOrigin: https://evil.example\r\n\r\n",
+        );
+        assert!(res.starts_with("HTTP/1.1 403"), "{res}");
+        assert!(!res.contains("Access-Control-Allow-"), "{res}");
+    }
+
+    #[test]
+    fn removed_hooks_do_not_run_or_get_cors_or_preflight() {
+        let root = Path::new("/nonexistent-surfingkeys-root-for-test");
+        for target in ["/proxy?mode=direct", "/close", "/focus"] {
+            let req = format!(
+                "GET {target} HTTP/1.1\r\nHost: localhost\r\nX-Surfingkeys-Request: 1\r\nOrigin: https://evil.example\r\n\r\n"
+            );
+            let res = serve_once(root, &req);
+            assert!(res.starts_with("HTTP/1.1 404"), "{target}: {res}");
+            assert!(!res.contains("Access-Control-Allow-"), "{res}");
+        }
+        let preflight = serve_once(
+            root,
+            "OPTIONS /proxy?mode=direct HTTP/1.1\r\nHost: localhost\r\nOrigin: https://evil.example\r\n\r\n",
+        );
+        assert!(preflight.starts_with("HTTP/1.1 405"), "{preflight}");
+        assert!(!preflight.contains("Access-Control-Allow-"), "{preflight}");
+    }
+
+    #[test]
+    fn addressbar_preflight_is_narrow_and_files_stay_cors_free() {
+        let preflight = serve_once(
+            Path::new("/nonexistent-surfingkeys-root-for-test"),
+            "OPTIONS /addressbar HTTP/1.1\r\nHost: localhost\r\nOrigin: https://site.example\r\nAccess-Control-Request-Headers: x-surfingkeys-request\r\n\r\n",
+        );
+        assert!(preflight.starts_with("HTTP/1.1 204"), "{preflight}");
+        assert!(
+            preflight.contains("Access-Control-Allow-Headers: X-Surfingkeys-Request\r\n"),
+            "{preflight}"
+        );
+        assert!(
+            !preflight.contains("Access-Control-Allow-Headers: *"),
+            "{preflight}"
+        );
+
+        let dir = std::env::temp_dir().join(format!(
+            "sk-srv-test-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.as_nanos())
+                .unwrap_or(0)
+        ));
+        std::fs::create_dir_all(&dir).expect("mkdir temp root");
+        std::fs::write(dir.join("sample.txt"), b"sample-body").expect("write sample");
+        let res = serve_once(&dir, "GET /sample.txt HTTP/1.1\r\nHost: localhost\r\n\r\n");
+        std::fs::remove_dir_all(&dir).ok();
+        assert!(res.starts_with("HTTP/1.1 200"), "{res}");
+        assert!(res.contains("sample-body"), "{res}");
+        assert!(!res.contains("Access-Control-Allow-"), "{res}");
+    }
 }
