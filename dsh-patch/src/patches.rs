@@ -4,9 +4,6 @@
 //! drifts one fails the build (the counts are asserted), so they are kept
 //! verbatim rather than prettified.
 //!
-//! - `WIDGETS`: presentationMeta on the subagent/workflow/ralph tools and
-//!   Session.append carrying `{ ignorable: true }`, so dsh-widgets cards have a
-//!   structured descriptor and its bash_live events stop killing sessions.
 //! - `SESSION_FORMAT`: released-0.1.x payloads (the permission/preset `origin`
 //!   member, descriptor v2, ignorable plugin events) admitted by the v0->v1,
 //!   v1->v2 and v2->v3 migrations and by the persistence worker.
@@ -16,83 +13,6 @@
 //!   official Node build has no RPATH and workers died with exit 127.
 
 use crate::engine::{Expected, FilePatch, Replacement};
-
-pub const WIDGETS: &[FilePatch] = &[
-    FilePatch {
-        rel: r#"dsh-tool-subagent/lib/index.js"#,
-        announce: true,
-        replacements: &[Replacement {
-            old: r#": outputValueText(value.output)
-						}]
-					},
-					isConcurrencySafe: () => true,"#,
-            new: r#": outputValueText(value.output)
-						}],
-					presentationMeta: (_args, value) => ({ kind: "subagent", result: value })
-					},
-					isConcurrencySafe: () => true,"#,
-            expected: Expected::Count(1),
-        }],
-    },
-    FilePatch {
-        rel: r#"dsh-tool-workflow/lib/index.js"#,
-        announce: true,
-        replacements: &[Replacement {
-            old: r#"renderResult(args.meta.name, value.agentsStarted, value.result, maxResultChars)
-			}]
-		},
-		async execute(args, exec) {"#,
-            new: r#"renderResult(args.meta.name, value.agentsStarted, value.result, maxResultChars)
-			}],
-			presentationMeta: (args, value) => ({
-				kind: "workflow",
-				runId: value.runId,
-				agentsStarted: value.agentsStarted,
-				result: value.result
-			})
-		},
-		async execute(args, exec) {"#,
-            expected: Expected::Count(1),
-        }],
-    },
-    FilePatch {
-        rel: r#"dsh-tool-ralph/lib/index.js"#,
-        announce: true,
-        replacements: &[Replacement {
-            old: r#"text: renderResult(value.result, resolved.maxResultChars)
-			}]
-		},
-		async execute(args, exec) {"#,
-            new: r#"text: renderResult(value.result, resolved.maxResultChars)
-			}],
-			presentationMeta: (_args, value) => ({
-				kind: "ralph",
-				runId: value.runId,
-				agentsStarted: value.agentsStarted,
-				result: value.result
-			})
-		},
-		async execute(args, exec) {"#,
-            expected: Expected::Count(1),
-        }],
-    },
-    FilePatch {
-        rel: r#"dsh-session/lib/index.js"#,
-        announce: true,
-        replacements: &[Replacement {
-            old: r#"		const surfaceMetadata = {
-			...surfaceOpts?.sourceEventSeqs === void 0 ? {} : { sourceEventSeqs: surfaceOpts.sourceEventSeqs },
-			...surfaceOpts?.surfaceOp === void 0 ? {} : { surfaceOp: surfaceOpts.surfaceOp }
-		};"#,
-            new: r#"		const surfaceMetadata = {
-			...surfaceOpts?.sourceEventSeqs === void 0 ? {} : { sourceEventSeqs: surfaceOpts.sourceEventSeqs },
-			...surfaceOpts?.surfaceOp === void 0 ? {} : { surfaceOp: surfaceOpts.surfaceOp },
-			...surfaceOpts?.ignorable === true ? { ignorable: true } : {}
-		};"#,
-            expected: Expected::Count(1),
-        }],
-    },
-];
 
 pub const SESSION_FORMAT: &[FilePatch] = &[
     FilePatch {
@@ -317,6 +237,5 @@ pub const PTC_ENV: &[FilePatch] = &[FilePatch {
 }];
 
 /// Printed once a set applied cleanly (the former scripts' final line).
-pub const WIDGETS_DONE: &str = r#"patch-widgets: all patches applied cleanly"#;
 pub const SESSION_FORMAT_DONE: &str = r#"patch-session-format: released-0.1.x payloads (permission/preset origin, descriptor v2, ignorable plugin events) now migrate"#;
 pub const SESSION_MIGRATION_DONE: &str = r#"patch-session-migration: v3->v4 abandoned turns after a next-turn/next-step splice now synthesize their missing turn/end and migrate"#;

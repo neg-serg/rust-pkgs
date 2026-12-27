@@ -17,7 +17,6 @@ const USAGE: &str = "\
 usage: dsh-patch <command> ...
 
 commands:
-  widgets <node_modules/@deepseek-ai>   dsh-widgets bundle patches
   session-format <dir>                  released-0.1.x session payloads
   session-migration <dir>               interrupted-turn repair for v3 logs
   ptc-env <dir>                         keep LD_LIBRARY_PATH in PTC workers
@@ -36,12 +35,6 @@ fn dispatch(args: &[String]) -> i32 {
     };
     let rest = &args[1..];
     match command {
-        "widgets" => run_set(
-            rest,
-            "patch-widgets",
-            patches::WIDGETS,
-            Some(patches::WIDGETS_DONE),
-        ),
         "session-format" => run_set(
             rest,
             "patch-session-format",

@@ -1,7 +1,7 @@
 ##
 # Package: dsh-patch
 # Purpose: The exact-string, count-asserted patcher for dsh. The build-time
-#   subcommands (widgets, session-format, session-migration, ptc-env) apply the
+#   subcommands (session-format, session-migration, ptc-env) apply the
 #   bundle patches after npm install; the caretaker subcommands
 #   (tui-preset, liangshen-prune) rewrite the terminal profile's
 #   cordis.patch.yml and the liangshen preset.
