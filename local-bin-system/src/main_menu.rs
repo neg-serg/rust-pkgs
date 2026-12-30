@@ -25,8 +25,9 @@ const MENU: [&str; 8] = [
 
 const DAC_NAME: &str = "RME HDSPe AIO";
 
-/// One field per line; `%name%` is the stream name MPD reports for radio.
-const SONG_FORMAT: &str = "%artist%\n%title%\n%album%\n%name%\n%file%";
+/// One field per line; `%name%` is the stream name MPD reports for radio. `%albumartist%` stays
+/// last so the first five positions never move.
+const SONG_FORMAT: &str = "%artist%\n%title%\n%album%\n%name%\n%file%\n%albumartist%";
 
 #[derive(Default)]
 struct Song {
@@ -35,11 +36,12 @@ struct Song {
     album: String,
     name: String,
     file: String,
+    album_artist: String,
 }
 
 /// `mpc --format FORMAT current`: no output means nothing is playing. One
 /// trailing newline (mpc terminates every line) is stripped before the split;
-/// a song with no tags therefore still yields five empty fields.
+/// a song with no tags therefore still yields six empty fields.
 fn song() -> Option<Song> {
     let output = sh::capture("mpc", &["--format", SONG_FORMAT, "current"], true)?;
     let stdout = String::from_utf8_lossy(&output.stdout);
@@ -54,6 +56,7 @@ fn song() -> Option<Song> {
         album: fields.next().unwrap_or_default(),
         name: fields.next().unwrap_or_default(),
         file: fields.next().unwrap_or_default(),
+        album_artist: fields.next().unwrap_or_default(),
     })
 }
 
@@ -103,43 +106,77 @@ fn run_ignored(program: &str, arguments: &[&str]) {
     let _ = Command::new(program).args(arguments).status();
 }
 
-fn title_copy() {
-    let Some(song) = song() else {
-        // Nothing playing: an empty clipboard, like the original's empty
-        // jq output. wl-copy still runs with an empty stdin.
-        clipboard(b"");
-        return;
-    };
-    let text = if !song.artist.is_empty() && !song.title.is_empty() {
-        format!("{} - {}", song.artist, song.title)
-    } else if !song.title.is_empty() {
-        song.title
-    } else {
-        song.name
-    };
+fn clipboard_text(text: &str) {
     clipboard(format!("{text}\n").as_bytes());
+}
+
+/// Nothing to copy leaves the clipboard untouched: overwriting it with `b""` silently erased
+/// what the listener copied last whenever a track had no tag (or playback was stopped).
+fn nothing_to_copy(what: &str) {
+    run_ignored(
+        "notify-send",
+        &[&format!("{what}: nothing to copy from the current track")],
+    );
+}
+
+fn title_text(song: &Song) -> Option<String> {
+    if !song.artist.is_empty() && !song.title.is_empty() {
+        Some(format!("{} - {}", song.artist, song.title))
+    } else if !song.title.is_empty() {
+        Some(song.title.clone())
+    } else if !song.name.is_empty() {
+        Some(song.name.clone())
+    } else {
+        None
+    }
+}
+
+fn artist_text(song: &Song) -> Option<String> {
+    [song.artist.as_str(), song.album_artist.as_str()]
+        .into_iter()
+        .find(|value| !value.trim().is_empty())
+        .map(str::to_string)
+}
+
+fn music_file_path(music_dir: &str, file: &str) -> String {
+    format!(
+        "{}/{}",
+        music_dir.trim_end_matches('/'),
+        file.trim_start_matches('/')
+    )
+}
+
+fn title_copy() {
+    match song().and_then(|song| title_text(&song)) {
+        Some(text) => clipboard_text(&text),
+        None => nothing_to_copy("title_copy"),
+    }
 }
 
 fn album_copy() {
     match song() {
-        Some(song) if !song.album.is_empty() => clipboard(format!("{}\n", song.album).as_bytes()),
-        _ => clipboard(b""),
+        Some(song) if !song.album.trim().is_empty() => clipboard_text(&song.album),
+        _ => nothing_to_copy("album_copy"),
     }
 }
 
 fn artist_copy() {
-    match song() {
-        Some(song) if !song.artist.is_empty() => clipboard(format!("{}\n", song.artist).as_bytes()),
-        _ => clipboard(b""),
+    match song().and_then(|song| artist_text(&song)) {
+        Some(text) => clipboard_text(&text),
+        None => nothing_to_copy("artist_copy"),
     }
 }
 
 fn path_copy() {
     let music_dir = sh::env_or("XDG_MUSIC_DIR", &format!("{}/Music", sh::home()));
     if let Some(song) = song() {
-        if !song.file.is_empty() {
-            clipboard(format!("{music_dir}/{}\n", song.file).as_bytes());
+        if !song.file.trim().is_empty() {
+            clipboard_text(&music_file_path(&music_dir, &song.file));
+        } else {
+            nothing_to_copy("path_copy");
         }
+    } else {
+        nothing_to_copy("path_copy");
     }
 }
 
@@ -262,5 +299,55 @@ pub fn entry() {
         }
         "--help" | "-h" => sh::out_str_line("usage: main-menu [--list | --run NAME]"),
         _ => dmenu_mode(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn artist_falls_back_to_album_artist_and_never_returns_blank() {
+        let plain = Song {
+            artist: "Band".into(),
+            album_artist: "Album Band".into(),
+            ..Song::default()
+        };
+        assert_eq!(artist_text(&plain).as_deref(), Some("Band"));
+        let only_album = Song {
+            artist: String::new(),
+            album_artist: "Album Band".into(),
+            ..Song::default()
+        };
+        assert_eq!(artist_text(&only_album).as_deref(), Some("Album Band"));
+        let blank = Song {
+            artist: " ".into(),
+            album_artist: String::new(),
+            ..Song::default()
+        };
+        assert_eq!(artist_text(&blank), None);
+        assert_eq!(artist_text(&Song::default()), None);
+    }
+
+    #[test]
+    fn music_file_path_has_no_double_slashes() {
+        assert_eq!(
+            music_file_path("/home/neg/music", "/new/a.flac"),
+            "/home/neg/music/new/a.flac"
+        );
+        assert_eq!(
+            music_file_path("/home/neg/music/", "new/a.flac"),
+            "/home/neg/music/new/a.flac"
+        );
+    }
+
+    #[test]
+    fn title_text_never_picks_an_empty_name() {
+        assert_eq!(title_text(&Song::default()), None);
+        let radio = Song {
+            name: "Radio".into(),
+            ..Song::default()
+        };
+        assert_eq!(title_text(&radio).as_deref(), Some("Radio"));
     }
 }
